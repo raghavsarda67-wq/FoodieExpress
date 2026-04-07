@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Foodie Express - Order Food</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="top-bar">
+      <h1>Foodie Express</h1>
+    </header>
+
+    <main class="container">
+      <section>
+        <h2>Menu</h2>
+        <div id="menu-grid" class="menu-grid"></div>
+      </section>
+
+      <aside class="cart-panel">
+        <h2>Your Cart</h2>
+        <div id="cart-items" class="cart-items"></div>
+        <div class="cart-total">Total: Rs <span id="cart-total">0</span></div>
+
+        <form id="order-form" class="order-form">
+          <input type="text" id="customer-name" placeholder="Your Name" required />
+          <input type="tel" id="customer-phone" placeholder="Phone Number" required />
+          <select id="payment-method" aria-label="Payment method">
+            <option value="cash_on_delivery">Cash on Delivery</option>
+            <option value="upi_qr">UPI QR Code</option>
+          </select>
+          <div id="payment-qr-panel" class="payment-panel hidden" aria-live="polite">
+            <h3>UPI QR Payment</h3>
+            <p>Scan this QR code to pay the current order total.</p>
+            <img id="payment-qr-image" class="payment-qr-image" alt="UPI payment QR code" />
+            <p id="payment-qr-details" class="hint-text"></p>
+          </div>
+          <button type="submit">Place Order</button>
+        </form>
+
+        <p id="order-message" class="order-message"></p>
+      </aside>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

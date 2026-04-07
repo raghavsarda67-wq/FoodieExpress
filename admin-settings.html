@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Foodie Express - Admin Login</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="top-bar">
+      <h1>Admin Login</h1>
+      <div class="admin-actions">
+        <a href="/" class="admin-link">Back to App</a>
+      </div>
+    </header>
+
+    <main class="auth-container">
+      <form id="login-form" class="auth-card">
+        <h2>Sign in to continue</h2>
+        <p class="hint-text">Use the admin credentials configured for this app.</p>
+        <input id="username" type="text" placeholder="Username" autocomplete="username" required />
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required />
+        <button type="submit">Login</button>
+        <p id="login-message" class="order-message"></p>
+      </form>
+    </main>
+
+    <script>
+      const loginForm = document.getElementById("login-form");
+      const loginMessage = document.getElementById("login-message");
+
+      async function checkSession() {
+        try {
+          const response = await fetch("/api/admin/session");
+          const result = await response.json();
+
+          if (result.authenticated) {
+            window.location.href = "/admin";
+          }
+        } catch (error) {
+          loginMessage.textContent = "Unable to check session state.";
+          loginMessage.style.color = "#dc2626";
+        }
+      }
+
+      loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        loginMessage.textContent = "";
+
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value;
+
+        try {
+          const response = await fetch("/admin/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password })
+          });
+
+          const result = await response.json();
+
+          if (!response.ok) {
+            throw new Error(result.message || "Login failed");
+          }
+
+          window.location.href = "/admin";
+        } catch (error) {
+          loginMessage.textContent = error.message;
+          loginMessage.style.color = "#dc2626";
+        }
+      });
+
+      checkSession();
+    </script>
+  </body>
+</html>

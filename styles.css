@@ -1,0 +1,114 @@
+const menuForm = document.getElementById("menu-form");
+const menuList = document.getElementById("menu-list");
+const menuMessage = document.getElementById("menu-message");
+
+function showMenuMessage(text, isError = false) {
+  menuMessage.textContent = text;
+  menuMessage.style.color = isError ? "#dc2626" : "#16a34a";
+}
+
+async function loadMenuItems() {
+  menuList.innerHTML = "<p>Loading menu...</p>";
+
+  try {
+    const response = await fetch("/api/admin/menu");
+
+    if (response.status === 401) {
+      window.location.href = "/admin/login";
+      return;
+    }
+
+    const items = await response.json();
+    if (!response.ok) {
+      throw new Error("Unable to load menu");
+    }
+
+    renderMenuItems(items);
+  } catch (error) {
+    menuList.innerHTML = `<p style=\"color:#dc2626\">${error.message}</p>`;
+  }
+}
+
+function renderMenuItems(items) {
+  if (!items.length) {
+    menuList.innerHTML = "<p>No menu items found.</p>";
+    return;
+  }
+
+  menuList.innerHTML = "";
+
+  items.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "menu-row";
+    row.innerHTML = `
+      <div>
+        <strong>${item.name}</strong>
+        <p>${item.description || "No description"}</p>
+        <small>Rs ${Number(item.price).toFixed(2)}</small>
+      </div>
+      <button class="delete-btn">Remove</button>
+    `;
+
+    row.querySelector(".delete-btn").addEventListener("click", () => removeMenuItem(item.id));
+    menuList.appendChild(row);
+  });
+}
+
+async function removeMenuItem(menuItemId) {
+  try {
+    const response = await fetch(`/api/admin/menu/${menuItemId}`, { method: "DELETE" });
+
+    if (response.status === 401) {
+      window.location.href = "/admin/login";
+      return;
+    }
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to remove menu item");
+    }
+
+    showMenuMessage("Menu item removed");
+    await loadMenuItems();
+  } catch (error) {
+    showMenuMessage(error.message, true);
+  }
+}
+
+menuForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showMenuMessage("");
+
+  const payload = {
+    name: document.getElementById("menu-name").value.trim(),
+    description: document.getElementById("menu-description").value.trim(),
+    price: Number(document.getElementById("menu-price").value),
+    image: document.getElementById("menu-image").value.trim()
+  };
+
+  try {
+    const response = await fetch("/api/admin/menu", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (response.status === 401) {
+      window.location.href = "/admin/login";
+      return;
+    }
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to add menu item");
+    }
+
+    menuForm.reset();
+    showMenuMessage("Menu item added");
+    await loadMenuItems();
+  } catch (error) {
+    showMenuMessage(error.message, true);
+  }
+});
+
+loadMenuItems();

@@ -1,0 +1,183 @@
+const menuGrid = document.getElementById("menu-grid");
+const cartItemsContainer = document.getElementById("cart-items");
+const cartTotalElement = document.getElementById("cart-total");
+const orderForm = document.getElementById("order-form");
+const messageElement = document.getElementById("order-message");
+const paymentMethodSelect = document.getElementById("payment-method");
+const paymentQrPanel = document.getElementById("payment-qr-panel");
+const paymentQrImage = document.getElementById("payment-qr-image");
+const paymentQrDetails = document.getElementById("payment-qr-details");
+
+const cart = [];
+let menuItems = [];
+let currentCartTotal = 0;
+let qrRequestId = 0;
+
+async function fetchMenu() {
+  const response = await fetch("/api/menu");
+  menuItems = await response.json();
+  renderMenu();
+}
+
+function renderMenu() {
+  menuGrid.innerHTML = "";
+
+  menuItems.forEach((item) => {
+    const card = document.createElement("div");
+    card.className = "menu-card";
+
+    card.innerHTML = `
+      <img src="${item.image}" alt="${item.name}" />
+      <div class="menu-card-content">
+        <h3>${item.name}</h3>
+        <p>${item.description}</p>
+        <p><strong>Rs ${item.price}</strong></p>
+        <button data-id="${item.id}">Add to Cart</button>
+      </div>
+    `;
+
+    card.querySelector("button").addEventListener("click", () => addToCart(item.id));
+    menuGrid.appendChild(card);
+  });
+}
+
+function addToCart(menuItemId) {
+  const existing = cart.find((item) => item.menuItemId === menuItemId);
+
+  if (existing) {
+    existing.quantity += 1;
+  } else {
+    cart.push({ menuItemId, quantity: 1 });
+  }
+
+  renderCart();
+}
+
+async function updatePaymentPreview(totalOverride = currentCartTotal, note = "Foodie Express order") {
+  if (!paymentQrPanel || !paymentQrImage || !paymentQrDetails) {
+    return;
+  }
+
+  if (paymentMethodSelect.value !== "upi_qr" || !Number.isFinite(Number(totalOverride)) || Number(totalOverride) <= 0) {
+    paymentQrPanel.classList.add("hidden");
+    paymentQrImage.removeAttribute("src");
+    paymentQrDetails.textContent = "";
+    return;
+  }
+
+  paymentQrPanel.classList.remove("hidden");
+  paymentQrDetails.textContent = `Preparing QR code for Rs ${Number(totalOverride).toFixed(2)}...`;
+
+  const requestId = ++qrRequestId;
+
+  try {
+    const response = await fetch(`/api/payments/qr?amount=${Number(totalOverride).toFixed(2)}&note=${encodeURIComponent(note)}`);
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to prepare QR payment");
+    }
+
+    if (requestId !== qrRequestId) {
+      return;
+    }
+
+    paymentQrImage.src = result.qrCodeDataUrl;
+    paymentQrDetails.textContent = `UPI ID: ${result.upiId} | Amount: Rs ${Number(result.amount).toFixed(2)}`;
+  } catch (error) {
+    if (requestId !== qrRequestId) {
+      return;
+    }
+
+    paymentQrDetails.textContent = error.message;
+  }
+}
+
+async function renderCart() {
+  cartItemsContainer.innerHTML = "";
+
+  if (cart.length === 0) {
+    cartItemsContainer.innerHTML = "<p>No items in cart</p>";
+    cartTotalElement.textContent = "0";
+    currentCartTotal = 0;
+    await updatePaymentPreview(0);
+    return;
+  }
+
+  let total = 0;
+
+  cart.forEach((cartItem) => {
+    const menuItem = menuItems.find((item) => item.id === cartItem.menuItemId);
+    const lineTotal = menuItem.price * cartItem.quantity;
+    total += lineTotal;
+
+    const row = document.createElement("div");
+    row.className = "cart-item";
+    row.innerHTML = `
+      <span>${menuItem.name} x ${cartItem.quantity}</span>
+      <span>Rs ${lineTotal}</span>
+    `;
+    cartItemsContainer.appendChild(row);
+  });
+
+  currentCartTotal = total;
+  cartTotalElement.textContent = total.toFixed(2);
+  await updatePaymentPreview(total);
+}
+
+paymentMethodSelect.addEventListener("change", () => {
+  updatePaymentPreview();
+});
+
+orderForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  messageElement.textContent = "";
+
+  const customerName = document.getElementById("customer-name").value.trim();
+  const customerPhone = document.getElementById("customer-phone").value.trim();
+
+  if (!customerName || !customerPhone || cart.length === 0) {
+    messageElement.textContent = "Please fill details and add at least one item.";
+    messageElement.style.color = "#dc2626";
+    return;
+  }
+
+  try {
+    const paymentMethod = paymentMethodSelect.value === "upi_qr" ? "UPI QR" : "Cash on Delivery";
+
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerName, customerPhone, items: cart, paymentMethod })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Failed to place order");
+    }
+
+    messageElement.textContent = `Order #${result.orderId} placed successfully. Total Rs ${result.totalAmount.toFixed(2)}`;
+    messageElement.style.color = "#16a34a";
+
+    const placedTotal = result.totalAmount;
+    const placedOrderId = result.orderId;
+
+    cart.length = 0;
+    orderForm.reset();
+    paymentMethodSelect.value = paymentMethod === "UPI QR" ? "upi_qr" : "cash_on_delivery";
+    await renderCart();
+
+    if (paymentMethod === "UPI QR") {
+      await updatePaymentPreview(placedTotal, `Order #${placedOrderId} payment`);
+      paymentQrPanel.classList.remove("hidden");
+      paymentQrDetails.textContent = `Scan to pay Rs ${Number(placedTotal).toFixed(2)} for Order #${placedOrderId}`;
+    }
+  } catch (error) {
+    messageElement.textContent = error.message;
+    messageElement.style.color = "#dc2626";
+  }
+});
+
+fetchMenu();
+renderCart();

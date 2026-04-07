@@ -1,0 +1,60 @@
+const paymentSettingsForm = document.getElementById("payment-settings-form");
+const upiIdInput = document.getElementById("upi-id-input");
+const settingsMessage = document.getElementById("settings-message");
+
+function showSettingsMessage(text, isError = false) {
+  settingsMessage.textContent = text;
+  settingsMessage.style.color = isError ? "#dc2626" : "#16a34a";
+}
+
+async function loadPaymentSettings() {
+  try {
+    const response = await fetch("/api/admin/payment-settings");
+
+    if (response.status === 401) {
+      window.location.href = "/admin/login";
+      return;
+    }
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to load payment settings");
+    }
+
+    upiIdInput.value = result.upiId || "";
+  } catch (error) {
+    showSettingsMessage(error.message, true);
+  }
+}
+
+paymentSettingsForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showSettingsMessage("");
+
+  const upiId = upiIdInput.value.trim();
+
+  try {
+    const response = await fetch("/api/admin/payment-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ upiId })
+    });
+
+    if (response.status === 401) {
+      window.location.href = "/admin/login";
+      return;
+    }
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to update payment settings");
+    }
+
+    showSettingsMessage("UPI ID updated successfully");
+  } catch (error) {
+    showSettingsMessage(error.message, true);
+  }
+});
+
+loadPaymentSettings();
